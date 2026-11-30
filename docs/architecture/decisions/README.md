@@ -36,7 +36,7 @@ Each ADR follows this structure:
 | [ADR-007](./ADR-007-evidence-storage-integrity.md)            | Private object storage and tamper-evident evidence integrity | Accepted |
 | [ADR-008](./ADR-008-authentication-and-authorization.md)      | Session security, refresh rotation and RBAC                  | Accepted |
 | [ADR-009](./ADR-009-threat-intelligence-provider-adapters.md) | Provider-independent threat intelligence integrations        | Accepted |
-| [ADR-010](./ADR-010-immutable-assessments.md)                 | Immutable assessments and versioned reanalysis               | Accepted |
+| [ADR-010](./ADR-010-immutable-assessments-and-reanalysis.md)  | Immutable assessments and versioned reanalysis               | Accepted |
 
 ## Governance
 

@@ -53,12 +53,11 @@ Each ADR should contain:
 
 - ADR identifier and title.
 - Status.
-- Date.
 - Context and problem.
 - Decision.
 - Alternatives considered.
 - Consequences and trade-offs.
-- Related decisions and affected modules.
+- Related decisions and documentation.
 
 Suggested naming convention:
 
