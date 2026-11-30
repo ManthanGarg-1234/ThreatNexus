@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "apps/**/*.js",
+    "apps/**/*.jsx",
+    "packages/**/*.js",
+    "packages/**/*.jsx",
+    "scripts/**/*.js"
+  ],
+  "exclude": ["**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**"]
+}

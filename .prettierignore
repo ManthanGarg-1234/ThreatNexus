@@ -1,0 +1,16 @@
+
+node_modules/
+dist/
+build/
+coverage/
+.next/
+.vite/
+.turbo/
+.pnpm-store/
+playwright-report/
+test-results/
+*.min.js
+*.min.css
+pnpm-lock.yaml
+package-lock.json
+yarn.lock

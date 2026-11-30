@@ -2,6 +2,7 @@
   "name": "threatnexus",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "AI-assisted digital threat intelligence and investigation platform.",
   "packageManager": "pnpm@12.23.0",
   "engines": {
@@ -11,9 +12,19 @@
   "scripts": {
     "dev": "pnpm --parallel --filter './apps/*' dev",
     "build": "pnpm --recursive --if-present build",
-    "lint": "pnpm --recursive --if-present lint",
-    "typecheck": "pnpm --recursive --if-present typecheck",
+    "lint": "eslint .",
+    "typecheck": "node scripts/typecheck.mjs",
     "test": "pnpm --recursive --if-present test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "clean": "pnpm --recursive --if-present clean"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "typescript": "^7.0.2"
   }
 }
