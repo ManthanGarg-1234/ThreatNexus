@@ -1,0 +1,63 @@
+
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+!.env.example
+
+# Build output
+dist/
+build/
+coverage/
+.next/
+out/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Runtime data
+data/
+uploads/
+storage/
+tmp/
+temp/
+
+# Docker and database local data
+postgres-data/
+redis-data/
+minio-data/
+
+# Tool caches
+.turbo/
+.cache/
+.vite/
+.eslintcache/
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test artifacts
+playwright-report/
+test-results/
+
+# Local backups
+*.bak
+*.backup
