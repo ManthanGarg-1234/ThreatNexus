@@ -1057,8 +1057,6 @@ Every assessment must preserve the following independently.
 
 ### 16.4 Risk levels
 
-### 16.4 Risk levels
-
 The platform uses the following qualitative risk categories:
 
 - LOW.
