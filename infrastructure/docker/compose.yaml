@@ -1,0 +1,120 @@
+name: threatnexus
+
+services:
+  postgres:
+    image: postgres:18.7-bookworm
+    container_name: threatnexus-postgres
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - 'D:/ThreatNexusData/postgres:/var/lib/postgresql'
+    shm_size: 256mb
+    mem_limit: 1536m
+    cpus: 1.5
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  redis:
+    image: redis:7.2.17-alpine3.22
+    container_name: threatnexus-redis
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --appendfsync everysec --maxmemory 192mb --maxmemory-policy noeviction --requirepass "$${REDIS_PASSWORD}"
+    ports:
+      - '127.0.0.1:6380:6379'
+    volumes:
+      - 'D:/ThreatNexusData/redis:/data'
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - redis-cli --no-auth-warning -a "$${REDIS_PASSWORD}" ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+  rustfs-permissions:
+    image: alpine:3.22
+    container_name: threatnexus-rustfs-permissions
+    user: '0:0'
+    restart: 'no'
+    command:
+      - sh
+      - -c
+      - chown -R 10001:10001 /data
+    volumes:
+      - 'D:/ThreatNexusData/rustfs:/data'
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    container_name: threatnexus-rustfs
+    restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      rustfs-permissions:
+        condition: service_completed_successfully
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ADDRESS: ':9001'
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_OBS_LOGGER_LEVEL: error
+    command:
+      - /data
+    ports:
+      - '127.0.0.1:9002:9000'
+      - '127.0.0.1:9003:9001'
+    volumes:
+      - 'D:/ThreatNexusData/rustfs:/data'
+    mem_limit: 1024m
+    cpus: 1.0
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -fsS http://127.0.0.1:9000/health && curl -fsS http://127.0.0.1:9001/rustfs/console/health
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'
