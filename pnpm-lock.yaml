@@ -229,7 +229,11 @@ importers:
 
   packages/tooling: {}
 
-  packages/validation: {}
+  packages/validation:
+    dependencies:
+      zod:
+        specifier: ^4.1.12
+        version: 4.6.7
 
 packages:
 
