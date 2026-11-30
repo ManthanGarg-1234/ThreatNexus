@@ -37,7 +37,8 @@ function normalizeOrigin(value) {
  * @param {{
  *   environment?: 'development' | 'test' | 'production',
  *   allowedOrigin?: string,
- *   checkDatabase?: () => Promise<boolean>
+ *   checkDatabase?: () => Promise<boolean>,
+ *   checkRedis?: () => Promise<boolean>
  * }} [options]
  * @returns {import('express').Express}
  */
@@ -45,6 +46,7 @@ export function createApp({
   environment = 'development',
   allowedOrigin = 'http://localhost:5173',
   checkDatabase = async () => false,
+  checkRedis = async () => false,
 } = {}) {
   const frontendOrigin = normalizeOrigin(allowedOrigin);
   const app = express();
@@ -96,7 +98,14 @@ export function createApp({
     }),
   );
 
-  app.use('/health', createHealthRouter({ checkDatabase }));
+  app.use(
+    '/health',
+    createHealthRouter({
+      checkDatabase,
+      checkRedis,
+    }),
+  );
+
   app.use('/api/v1', v1Router);
 
   app.use(notFoundHandler);

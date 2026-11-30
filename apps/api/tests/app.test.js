@@ -9,6 +9,7 @@ const app = createApp({
   environment: 'test',
   allowedOrigin: FRONTEND_ORIGIN,
   checkDatabase: async () => true,
+  checkRedis: async () => true,
 });
 
 describe('API application', () => {
@@ -108,6 +109,7 @@ describe('API application', () => {
     expect(response.body.status).toBe('ready');
     expect(response.body.checks.application).toBe('healthy');
     expect(response.body.checks.database).toBe('healthy');
+    expect(response.body.checks.redis).toBe('healthy');
     expect(response.headers['x-request-id']).toBeDefined();
   });
 
@@ -118,6 +120,7 @@ describe('API application', () => {
       checkDatabase: async () => {
         throw new Error('Private database failure detail');
       },
+      checkRedis: async () => true,
     });
 
     const response = await request(unavailableApp).get('/health/ready').expect(503);
@@ -125,6 +128,40 @@ describe('API application', () => {
     expect(response.body.status).toBe('not_ready');
     expect(response.body.checks.application).toBe('healthy');
     expect(response.body.checks.database).toBe('unhealthy');
+    expect(response.body.checks.redis).toBe('healthy');
     expect(JSON.stringify(response.body)).not.toContain('Private database failure detail');
+  });
+});
+
+describe('API infrastructure readiness', () => {
+  it('returns 503 when Redis is unavailable but PostgreSQL is healthy', async () => {
+    const redisUnavailableApp = createApp({
+      environment: 'test',
+      allowedOrigin: FRONTEND_ORIGIN,
+      checkDatabase: async () => true,
+      checkRedis: async () => false,
+    });
+
+    const response = await request(redisUnavailableApp).get('/health/ready').expect(503);
+
+    expect(response.body.status).toBe('not_ready');
+    expect(response.body.checks.database).toBe('healthy');
+    expect(response.body.checks.redis).toBe('unhealthy');
+  });
+
+  it('returns 503 when the Redis health check throws', async () => {
+    const redisErrorApp = createApp({
+      environment: 'test',
+      allowedOrigin: FRONTEND_ORIGIN,
+      checkDatabase: async () => true,
+      checkRedis: async () => {
+        throw new Error('Private Redis failure detail');
+      },
+    });
+
+    const response = await request(redisErrorApp).get('/health/ready').expect(503);
+
+    expect(response.body.checks.redis).toBe('unhealthy');
+    expect(JSON.stringify(response.body)).not.toContain('Private Redis failure detail');
   });
 });

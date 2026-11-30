@@ -1,11 +1,17 @@
 import { Router } from 'express';
 
 /**
- * Creates health routes with an injectable database connectivity check.
+ * Creates health routes with injectable infrastructure checks.
  *
- * @param {{ checkDatabase?: () => Promise<boolean> }} [options]
+ * @param {{
+ *   checkDatabase?: () => Promise<boolean>,
+ *   checkRedis?: () => Promise<boolean>
+ * }} [options]
  */
-export function createHealthRouter({ checkDatabase = async () => false } = {}) {
+export function createHealthRouter({
+  checkDatabase = async () => false,
+  checkRedis = async () => false,
+} = {}) {
   const router = Router();
 
   router.get('/live', (_req, res) => {
@@ -15,35 +21,29 @@ export function createHealthRouter({ checkDatabase = async () => false } = {}) {
   });
 
   router.get('/ready', async (_req, res) => {
-    try {
-      const databaseHealthy = await checkDatabase();
+    const [databaseResult, redisResult] = await Promise.allSettled([checkDatabase(), checkRedis()]);
 
-      if (!databaseHealthy) {
-        return res.status(503).json({
-          status: 'not_ready',
-          checks: {
-            application: 'healthy',
-            database: 'unhealthy',
-          },
-        });
-      }
+    const databaseHealthy = databaseResult.status === 'fulfilled' && databaseResult.value === true;
 
-      return res.status(200).json({
-        status: 'ready',
-        checks: {
-          application: 'healthy',
-          database: 'healthy',
-        },
-      });
-    } catch {
+    const redisHealthy = redisResult.status === 'fulfilled' && redisResult.value === true;
+
+    const checks = {
+      application: 'healthy',
+      database: databaseHealthy ? 'healthy' : 'unhealthy',
+      redis: redisHealthy ? 'healthy' : 'unhealthy',
+    };
+
+    if (!databaseHealthy || !redisHealthy) {
       return res.status(503).json({
         status: 'not_ready',
-        checks: {
-          application: 'healthy',
-          database: 'unhealthy',
-        },
+        checks,
       });
     }
+
+    return res.status(200).json({
+      status: 'ready',
+      checks,
+    });
   });
 
   return router;

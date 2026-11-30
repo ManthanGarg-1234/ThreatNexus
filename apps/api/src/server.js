@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 
 import { config } from '@threatnexus/config';
 import { checkDatabaseConnection, createDatabaseClient } from '@threatnexus/database';
+import { checkRedisConnection, closeRedisClient, createRedisClient } from '@threatnexus/redis';
 
 import { createApp } from './app.js';
 import { createGracefulShutdown } from './lifecycle/graceful-shutdown.js';
@@ -15,19 +16,30 @@ const database = createDatabaseClient({
   },
 });
 
+const redis = createRedisClient({
+  url: config.redis.url,
+});
+
 const app = createApp({
   environment: config.environment,
   allowedOrigin: config.app.url,
   checkDatabase: () => checkDatabaseConnection(database),
+  checkRedis: () => checkRedisConnection(redis),
 });
 
 const server = createServer(app);
 
 const shutdown = createGracefulShutdown(server, {
   timeoutMs: 10_000,
-  closeResources: () => database.$disconnect(),
+  closeResources: async () => {
+    await Promise.all([database.$disconnect(), closeRedisClient(redis)]);
+  },
   onComplete(exitCode) {
     process.exitCode = exitCode;
+  },
+  onTimeout() {
+    // Last-resort termination: dependent resources may still be holding the event loop open.
+    process.exit(1);
   },
 });
 

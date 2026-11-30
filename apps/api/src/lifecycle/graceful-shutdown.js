@@ -11,6 +11,7 @@
  *   timeoutMs?: number,
  *   logger?: Pick<Console, 'info' | 'warn' | 'error'>,
  *   onComplete?: (exitCode: number) => void,
+ *   onTimeout?: () => void,
  *   closeResources?: () => Promise<void>
  * }} [options]
  * @returns {(signal?: string) => Promise<boolean>}
@@ -21,6 +22,7 @@ export function createGracefulShutdown(
     timeoutMs = 10_000,
     logger = console,
     onComplete = () => {},
+    onTimeout = () => {},
     closeResources = async () => {},
   } = {},
 ) {
@@ -65,10 +67,22 @@ export function createGracefulShutdown(
 
       const forceTimer = setTimeout(() => {
         logger.warn(
-          `Graceful shutdown deadline exceeded after ${timeoutMs}ms. Forcing remaining connections closed.`,
+          `Graceful shutdown deadline exceeded after ${timeoutMs}ms. Forcing process termination.`,
         );
 
-        server.closeAllConnections?.();
+        try {
+          server.closeAllConnections?.();
+        } catch (error) {
+          logger.error('Unable to force-close remaining HTTP connections:', error);
+        }
+
+        finish(false);
+
+        try {
+          onTimeout();
+        } catch (error) {
+          logger.error('Shutdown timeout callback failed:', error);
+        }
       }, timeoutMs);
 
       try {
