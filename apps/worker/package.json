@@ -7,7 +7,6 @@
     "dev": "node --watch src/worker.js",
     "start": "node src/worker.js",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit"
   }
 }

@@ -8,6 +8,7 @@ const FRONTEND_ORIGIN = 'http://localhost:5173';
 const app = createApp({
   environment: 'test',
   allowedOrigin: FRONTEND_ORIGIN,
+  checkDatabase: async () => true,
 });
 
 describe('API application', () => {
@@ -43,7 +44,6 @@ describe('API application', () => {
     const response = await request(app).get('/api/v1').set('Origin', FRONTEND_ORIGIN).expect(200);
 
     expect(response.headers['access-control-allow-origin']).toBe(FRONTEND_ORIGIN);
-
     expect(response.headers['access-control-allow-credentials']).toBe('true');
   });
 
@@ -87,18 +87,44 @@ describe('API application', () => {
     expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');
   });
 
-  it('returns a successful liveness response', async () => {
-    const response = await request(app).get('/health/live').expect(200);
+  it('returns a successful liveness response independently of database state', async () => {
+    const unavailableApp = createApp({
+      environment: 'test',
+      allowedOrigin: FRONTEND_ORIGIN,
+      checkDatabase: async () => {
+        throw new Error('Database unavailable');
+      },
+    });
+
+    const response = await request(unavailableApp).get('/health/live').expect(200);
 
     expect(response.body.status).toBe('alive');
     expect(response.headers['x-request-id']).toBeDefined();
   });
 
-  it('returns a successful readiness response', async () => {
+  it('returns a successful readiness response when PostgreSQL is healthy', async () => {
     const response = await request(app).get('/health/ready').expect(200);
 
     expect(response.body.status).toBe('ready');
     expect(response.body.checks.application).toBe('healthy');
+    expect(response.body.checks.database).toBe('healthy');
     expect(response.headers['x-request-id']).toBeDefined();
+  });
+
+  it('returns 503 readiness when PostgreSQL is unavailable', async () => {
+    const unavailableApp = createApp({
+      environment: 'test',
+      allowedOrigin: FRONTEND_ORIGIN,
+      checkDatabase: async () => {
+        throw new Error('Private database failure detail');
+      },
+    });
+
+    const response = await request(unavailableApp).get('/health/ready').expect(503);
+
+    expect(response.body.status).toBe('not_ready');
+    expect(response.body.checks.application).toBe('healthy');
+    expect(response.body.checks.database).toBe('unhealthy');
+    expect(JSON.stringify(response.body)).not.toContain('Private database failure detail');
   });
 });

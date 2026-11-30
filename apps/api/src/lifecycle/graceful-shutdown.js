@@ -1,5 +1,6 @@
 /**
- * Creates an idempotent graceful-shutdown handler for an HTTP server.
+ * Creates an idempotent graceful-shutdown handler for an HTTP server
+ * and its dependent resources.
  *
  * @param {{
  *   close: (callback: (error?: Error) => void) => void,
@@ -9,13 +10,19 @@
  * @param {{
  *   timeoutMs?: number,
  *   logger?: Pick<Console, 'info' | 'warn' | 'error'>,
- *   onComplete?: (exitCode: number) => void
+ *   onComplete?: (exitCode: number) => void,
+ *   closeResources?: () => Promise<void>
  * }} [options]
  * @returns {(signal?: string) => Promise<boolean>}
  */
 export function createGracefulShutdown(
   server,
-  { timeoutMs = 10_000, logger = console, onComplete = () => {} } = {},
+  {
+    timeoutMs = 10_000,
+    logger = console,
+    onComplete = () => {},
+    closeResources = async () => {},
+  } = {},
 ) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1) {
     throw new TypeError('Shutdown timeout must be a positive safe integer.');
@@ -30,6 +37,30 @@ export function createGracefulShutdown(
     }
 
     shutdownPromise = new Promise((resolve) => {
+      let completed = false;
+
+      /** @param {boolean} success */
+      const finish = (success) => {
+        if (completed) {
+          return;
+        }
+
+        completed = true;
+        clearTimeout(forceTimer);
+
+        const exitCode = success ? 0 : 1;
+
+        try {
+          onComplete(exitCode);
+        } catch (error) {
+          logger.error('Shutdown completion callback failed:', error);
+          resolve(false);
+          return;
+        }
+
+        resolve(success);
+      };
+
       logger.info(`Received ${signal}. Starting graceful shutdown.`);
 
       const forceTimer = setTimeout(() => {
@@ -42,26 +73,36 @@ export function createGracefulShutdown(
 
       try {
         server.close((error) => {
-          clearTimeout(forceTimer);
-
-          if (error) {
-            logger.error('HTTP server shutdown failed:', error);
-            onComplete(1);
-            resolve(false);
+          if (completed) {
             return;
           }
 
-          logger.info('HTTP server closed successfully.');
-          onComplete(0);
-          resolve(true);
+          if (error) {
+            logger.error('HTTP server shutdown failed:', error);
+            finish(false);
+            return;
+          }
+
+          logger.info('HTTP server closed. Releasing dependent resources.');
+
+          Promise.resolve()
+            .then(closeResources)
+            .then(() => {
+              if (!completed) {
+                logger.info('Dependent resources closed successfully.');
+                finish(true);
+              }
+            })
+            .catch((resourceError) => {
+              logger.error('Dependent resource shutdown failed:', resourceError);
+              finish(false);
+            });
         });
 
         server.closeIdleConnections?.();
       } catch (error) {
-        clearTimeout(forceTimer);
         logger.error('Unable to initiate HTTP server shutdown:', error);
-        onComplete(1);
-        resolve(false);
+        finish(false);
       }
     });
 

@@ -1,28 +1,52 @@
 import { Router } from 'express';
 
-const router = Router();
-
 /**
- * Liveness probe.
- * Indicates whether the API process is responding.
+ * Creates health routes with an injectable database connectivity check.
+ *
+ * @param {{ checkDatabase?: () => Promise<boolean> }} [options]
  */
-router.get('/live', (_req, res) => {
-  res.status(200).json({
-    status: 'alive',
-  });
-});
+export function createHealthRouter({ checkDatabase = async () => false } = {}) {
+  const router = Router();
 
-/**
- * Readiness probe.
- * Dependency checks will be added with database and Redis integration.
- */
-router.get('/ready', (_req, res) => {
-  res.status(200).json({
-    status: 'ready',
-    checks: {
-      application: 'healthy',
-    },
+  router.get('/live', (_req, res) => {
+    res.status(200).json({
+      status: 'alive',
+    });
   });
-});
 
-export default router;
+  router.get('/ready', async (_req, res) => {
+    try {
+      const databaseHealthy = await checkDatabase();
+
+      if (!databaseHealthy) {
+        return res.status(503).json({
+          status: 'not_ready',
+          checks: {
+            application: 'healthy',
+            database: 'unhealthy',
+          },
+        });
+      }
+
+      return res.status(200).json({
+        status: 'ready',
+        checks: {
+          application: 'healthy',
+          database: 'healthy',
+        },
+      });
+    } catch {
+      return res.status(503).json({
+        status: 'not_ready',
+        checks: {
+          application: 'healthy',
+          database: 'unhealthy',
+        },
+      });
+    }
+  });
+
+  return router;
+}
+
+export default createHealthRouter();

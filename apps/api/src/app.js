@@ -7,7 +7,8 @@ import { requestIdMiddleware } from './middleware/request-id.js';
 import { notFoundHandler } from './middleware/errors/not-found.js';
 import { errorHandler } from './middleware/errors/error-handler.js';
 import v1Router from './routes/v1/index.js';
-import healthRouter from './routes/health.js';
+import { createHealthRouter } from './routes/health.js';
+
 /**
  * Normalizes and validates the configured frontend origin.
  *
@@ -33,38 +34,32 @@ function normalizeOrigin(value) {
 /**
  * Creates an isolated, testable Express application.
  *
- * This function does not load environment configuration, open network
- * listeners, or connect to external infrastructure.
- *
  * @param {{
  *   environment?: 'development' | 'test' | 'production',
- *   allowedOrigin?: string
+ *   allowedOrigin?: string,
+ *   checkDatabase?: () => Promise<boolean>
  * }} [options]
  * @returns {import('express').Express}
  */
 export function createApp({
   environment = 'development',
   allowedOrigin = 'http://localhost:5173',
+  checkDatabase = async () => false,
 } = {}) {
   const frontendOrigin = normalizeOrigin(allowedOrigin);
-
   const app = express();
 
   app.set('env', environment);
   app.disable('x-powered-by');
 
-  // Generate a trusted request ID before request logging.
   app.use(requestIdMiddleware);
 
-  // Log request metadata without recording cookies or authorization headers.
   app.use(
     pinoHttp({
       autoLogging: environment !== 'test',
-
       customProps: (_req, res) => ({
         requestId: res.getHeader('X-Request-ID'),
       }),
-
       serializers: {
         req(req) {
           return {
@@ -72,7 +67,6 @@ export function createApp({
             url: req.url,
           };
         },
-
         res(res) {
           return {
             statusCode: res.statusCode,
@@ -95,8 +89,6 @@ export function createApp({
     }),
   );
 
-  // Keep JSON request bodies bounded. File uploads will use a separate,
-  // explicitly controlled upload workflow.
   app.use(
     express.json({
       limit: '1mb',
@@ -104,7 +96,7 @@ export function createApp({
     }),
   );
 
-  app.use('/health', healthRouter);
+  app.use('/health', createHealthRouter({ checkDatabase }));
   app.use('/api/v1', v1Router);
 
   app.use(notFoundHandler);

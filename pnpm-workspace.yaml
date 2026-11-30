@@ -1,3 +1,8 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+allowBuilds:
+  '@prisma/engines': set this to true or false
+  '@prisma/engines@7.10.0': true
+  prisma: set this to true or false
+  prisma@7.10.0: true

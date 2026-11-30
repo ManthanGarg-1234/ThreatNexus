@@ -10,7 +10,14 @@ const sourceFiles = [
 
 export default [
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/.next/**'],
+    ignores: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/build/**',
+      '**/coverage/**',
+      '**/.next/**',
+      'packages/database/generated/**',
+    ],
   },
   {
     files: sourceFiles,

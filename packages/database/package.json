@@ -1,0 +1,28 @@
+{
+  "name": "@threatnexus/database",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "build:client": "tsc -p tsconfig.generated.json",
+    "prisma:generate": "prisma generate --config ../../prisma7.config.ts && pnpm run build:client",
+    "prisma:migrate:dev": "prisma migrate dev --config ../../prisma7.config.ts",
+    "prisma:migrate:deploy": "prisma migrate deploy --config ../../prisma7.config.ts",
+    "prisma:migrate:status": "prisma migrate status --config ../../prisma7.config.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
+    "@threatnexus/config": "workspace:*",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.15.5"
+  }
+}

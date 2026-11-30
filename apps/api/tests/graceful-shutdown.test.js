@@ -87,4 +87,62 @@ describe('graceful shutdown', () => {
       }),
     ).toThrow('Shutdown timeout must be a positive safe integer.');
   });
+
+  it('closes dependent resources after the HTTP server closes', async () => {
+    /** @type {string[]} */
+    const order = [];
+    const server = {
+      close: vi.fn((callback) => {
+        order.push('http');
+        callback();
+      }),
+      closeIdleConnections: vi.fn(),
+    };
+
+    const closeResources = vi.fn(async () => {
+      order.push('resources');
+    });
+    const onComplete = vi.fn();
+
+    const shutdown = createGracefulShutdown(server, {
+      timeoutMs: 1000,
+      logger: {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      },
+      closeResources,
+      onComplete,
+    });
+
+    await expect(shutdown('SIGTERM')).resolves.toBe(true);
+
+    expect(order).toEqual(['http', 'resources']);
+    expect(closeResources).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith(0);
+  });
+
+  it('reports failure when dependent resource cleanup fails', async () => {
+    const server = {
+      close: vi.fn((callback) => callback()),
+      closeIdleConnections: vi.fn(),
+    };
+    const onComplete = vi.fn();
+
+    const shutdown = createGracefulShutdown(server, {
+      timeoutMs: 1000,
+      logger: {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      },
+      closeResources: async () => {
+        throw new Error('Database disconnect failed');
+      },
+      onComplete,
+    });
+
+    await expect(shutdown('SIGTERM')).resolves.toBe(false);
+    expect(onComplete).toHaveBeenCalledWith(1);
+  });
 });

@@ -61,3 +61,6 @@ test-results/
 # Local backups
 *.bak
 *.backup
+
+# Generated Prisma Client
+packages/database/generated/

@@ -17,7 +17,8 @@
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
-    "pino-http": "^11.0.0"
+    "pino-http": "^11.0.0",
+    "@threatnexus/database": "workspace:*"
   },
   "devDependencies": {
     "@types/cors": "^2.8.19",
