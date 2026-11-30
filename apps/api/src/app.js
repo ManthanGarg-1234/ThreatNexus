@@ -7,7 +7,7 @@ import { requestIdMiddleware } from './middleware/request-id.js';
 import { notFoundHandler } from './middleware/errors/not-found.js';
 import { errorHandler } from './middleware/errors/error-handler.js';
 import v1Router from './routes/v1/index.js';
-
+import healthRouter from './routes/health.js';
 /**
  * Normalizes and validates the configured frontend origin.
  *
@@ -104,6 +104,7 @@ export function createApp({
     }),
   );
 
+  app.use('/health', healthRouter);
   app.use('/api/v1', v1Router);
 
   app.use(notFoundHandler);

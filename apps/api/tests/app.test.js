@@ -86,4 +86,19 @@ describe('API application', () => {
     expect(response.body.success).toBe(false);
     expect(response.body.error.code).toBe('PAYLOAD_TOO_LARGE');
   });
+
+  it('returns a successful liveness response', async () => {
+    const response = await request(app).get('/health/live').expect(200);
+
+    expect(response.body.status).toBe('alive');
+    expect(response.headers['x-request-id']).toBeDefined();
+  });
+
+  it('returns a successful readiness response', async () => {
+    const response = await request(app).get('/health/ready').expect(200);
+
+    expect(response.body.status).toBe('ready');
+    expect(response.body.checks.application).toBe('healthy');
+    expect(response.headers['x-request-id']).toBeDefined();
+  });
 });
