@@ -20,6 +20,7 @@ const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*\.v[1-9]\d*$/i;
 const CONSUMER_NAME_PATTERN = /^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/i;
+const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
  * @typedef {import('bullmq').WorkerOptions} WorkerOptions
@@ -266,7 +267,7 @@ export function createWorkerRuntime({
 
     if (
       typeof eventId !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(eventId) ||
+      !UUID_V7_PATTERN.test(eventId) ||
       typeof eventType !== 'string' ||
       eventType.length > 160
     ) {
@@ -278,31 +279,58 @@ export function createWorkerRuntime({
 
     const consumerName = handler?.consumerName ?? eventType;
     const attempts = Math.max(1, job.attemptsMade);
+    const scanId = job.data?.payload?.scanId;
 
     /** @type {Promise<void>} */
     let write;
     write = Promise.resolve()
-      .then(() =>
-        database.workerDeadLetter.upsert({
-          where: {
-            consumerName_eventId: { consumerName, eventId },
-          },
-          create: {
-            consumerName,
-            eventId,
-            eventType,
-            attempts,
-            lastError: safeErrorMessage(error),
-          },
-          update: {
-            attempts,
-            lastError: safeErrorMessage(error),
-            status: 'OPEN',
-            replayedAt: null,
-            resolvedAt: null,
-          },
-        }),
-      )
+      .then(() => {
+        /** @type {Promise<unknown>[]} */
+        const writes = [
+          database.workerDeadLetter.upsert({
+            where: {
+              consumerName_eventId: { consumerName, eventId },
+            },
+            create: {
+              consumerName,
+              eventId,
+              eventType,
+              attempts,
+              lastError: safeErrorMessage(error),
+            },
+            update: {
+              attempts,
+              lastError: safeErrorMessage(error),
+              status: 'OPEN',
+              replayedAt: null,
+              resolvedAt: null,
+            },
+          }),
+        ];
+
+        if (
+          eventType === 'scan.requested.v1' &&
+          typeof scanId === 'string' &&
+          UUID_V7_PATTERN.test(scanId)
+        ) {
+          writes.push(
+            database.scan.updateMany({
+              where: {
+                id: scanId,
+                status: { in: ['PENDING', 'QUEUED', 'PROCESSING'] },
+              },
+              data: {
+                status: 'FAILED',
+                completedAt: new Date(),
+                processingAt: null,
+                failureMessage: 'Secure analysis could not be completed safely.',
+              },
+            }),
+          );
+        }
+
+        return Promise.all(writes);
+      })
       .then(() => undefined)
       .catch((storeError) => {
         const message = safeErrorMessage(storeError);

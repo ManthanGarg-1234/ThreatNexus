@@ -142,7 +142,7 @@ Release boundaries are intentional. Features planned for later releases must not
 - Playwright
 - OpenTelemetry and supporting observability tools
 
-Dependencies will be introduced as their corresponding implementation phases begin.
+This is the target stack, not a claim that every listed integration is implemented. See [Project Status](#13-project-status) for the current implemented scope.
 
 ## 6. Architecture Overview
 
@@ -167,6 +167,8 @@ Shared packages provide reusable infrastructure and contracts.
 
 ### Core Backend Modules
 
+These are planned module boundaries; see [Project Status](#13-project-status) for the subset implemented today.
+
 - Identity and access management.
 - Scan submission and management.
 - Detection and classification engine.
@@ -189,7 +191,7 @@ Socket.IO may deliver real-time updates, but it is not the authoritative source 
 
 ### Detection Architecture
 
-Threat assessment uses a hybrid approach:
+The target threat-assessment architecture uses a hybrid approach:
 
 1. Deterministic detection rules.
 2. Reputation and threat intelligence.
@@ -200,6 +202,7 @@ Threat assessment uses a hybrid approach:
 Risk score, risk level, confidence, evidence strength, and verification status are separate concepts.
 
 Numerical scores and confidence percentages must only be presented when appropriately calibrated and validated.
+The current scan consumer performs static URL analysis with deterministic rules; the other detection approaches remain roadmap capabilities.
 
 ## 7. Repository Structure
 
@@ -281,13 +284,13 @@ pnpm install --frozen-lockfile
 
 The root `.env.example` documents the expected environment variables.
 
-When local application services are introduced, create a local environment file:
+Create a local environment file before starting the API and worker:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Replace placeholder values with appropriate local development configuration.
+Set the required local application, PostgreSQL, Redis and S3-compatible storage values. The Compose file also requires RustFS credentials and currently uses Windows bind mounts under `D:/ThreatNexusData`; confirm those paths and preserve existing data before starting or changing local services.
 
 Never commit `.env`, credentials, API keys, private keys, or other secrets.
 
@@ -295,18 +298,17 @@ Never commit `.env`, credentials, API keys, private keys, or other secrets.
 
 Run commands from the repository root.
 
-| Command                 | Purpose                                                         |
-| ----------------------- | --------------------------------------------------------------- |
-| `pnpm run format`       | Format repository files.                                        |
-| `pnpm run format:check` | Verify formatting.                                              |
-| `pnpm run lint`         | Run ESLint.                                                     |
-| `pnpm run typecheck`    | Run TypeScript-based JavaScript checks when source files exist. |
-| `pnpm run test`         | Run available workspace tests.                                  |
-| `pnpm run build`        | Build applications that have build scripts.                     |
+| Command                 | Purpose                                                        |
+| ----------------------- | -------------------------------------------------------------- |
+| `pnpm run format`       | Format repository files.                                       |
+| `pnpm run format:check` | Verify formatting.                                             |
+| `pnpm run lint`         | Run ESLint.                                                    |
+| `pnpm run typecheck`    | Typecheck the workspace's JavaScript and TypeScript sources.   |
+| `pnpm run test`         | Run available workspace tests.                                 |
+| `pnpm run build`        | Build applications that have build scripts.                    |
+| `pnpm run dev`          | Run the web, API and worker development processes in parallel. |
 
-Some application commands will become operational as application source code and dependencies are introduced.
-
-The typecheck command intentionally skips execution when no JavaScript source files are present during initial repository setup.
+For local infrastructure, use `docker compose -f infrastructure/docker/compose.yaml up -d postgres redis rustfs` after configuring the required variables. Apply checked-in database migrations with `pnpm --filter @threatnexus/database prisma:migrate:deploy`. Review [Release Readiness](docs/release-readiness.md) before demos or deployments.
 
 ## 9. Security and Privacy Principles
 
@@ -370,41 +372,36 @@ The main branch should remain stable. Substantial changes should be developed th
 
 Detailed project documentation will be maintained inside `docs/`.
 
-| Directory              | Documentation                                                                   |
-| ---------------------- | ------------------------------------------------------------------------------- |
-| `docs/architecture/`   | System architecture, design decisions, infrastructure, and technical standards. |
-| `docs/modules/`        | Detailed module specifications and functional requirements.                     |
-| `docs/implementation/` | Development backlog, task identifiers, dependencies, and acceptance criteria.   |
+| Directory                   | Documentation                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| `docs/architecture/`        | System architecture, design decisions, infrastructure, and technical standards. |
+| `docs/modules/`             | Detailed module specifications and functional requirements.                     |
+| `docs/implementation/`      | Development backlog, task identifiers, dependencies, and acceptance criteria.   |
+| `docs/release-readiness.md` | Verified local evidence, demo steps, and production blockers.                   |
 
 The repository documentation is the source of truth for approved technical decisions and implementation requirements.
 
 ## 13. Project Status
 
-**Current stage: Repository Foundation**
+**Current stage: Local functional baseline; not production-release ready.**
 
-Completed:
+Implemented in this checkout:
 
-- Project identity and architecture planning.
-- Release roadmap and module specifications.
-- Local Git repository initialization.
-- pnpm monorepo structure.
-- Root workspace configuration.
-- Application and package manifests.
-- Shared development tooling configuration.
-- Formatting and linting setup.
-- Bootstrap-aware typechecking.
+- React/Vite web application, Express API and background worker.
+- Individual login, email verification and logout endpoints. Registration exists as an internal module but is not exposed as an HTTP route.
+- URL scan submission, history/detail retrieval, a transactional outbox, BullMQ delivery and an idempotent scan consumer.
+- SSRF-conscious HTTP(S) fetching, static observations, deterministic findings and persisted risk assessment.
+- PostgreSQL schema/migrations, Redis integration and local Docker Compose infrastructure.
 
-Not yet completed:
+Release blockers and limitations:
 
-- GitHub remote repository setup.
-- Application implementation.
-- Database schema and migrations.
-- Docker Compose infrastructure.
-- CI/CD workflows.
-- Automated application tests.
-- Production deployment.
+- No production hosting provider, deployment, application container images, reverse-proxy configuration or CI/CD workflow is selected or present.
+- Public registration and production email delivery are not wired; a verified account must already exist for a login demo.
+- S3-compatible storage settings are required by configuration, but no application storage client or feature is currently wired.
+- The Compose file is local infrastructure only and uses machine-specific Windows data paths.
+- Browser E2E, fresh-database initialization, production backup/restore and deployment smoke tests remain unverified.
 
-This status must be updated as implementation progresses.
+See [Release Readiness](docs/release-readiness.md) for the verified local evidence, safe demo steps and deployment blockers.
 
 ## 14. License and Project Usage
 

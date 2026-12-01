@@ -6,7 +6,7 @@
 | Document type         | Infrastructure, Deployment and DevOps Architecture |
 | Release               | Release 1                                          |
 | Specification version | 1.0                                                |
-| Status                | Architecture baseline                              |
+| Status                | Target architecture; provider not selected         |
 | Classification        | Internal engineering documentation                 |
 | Primary reference     | Approved ThreatNexus architecture and Module 20    |
 
@@ -31,6 +31,12 @@ It establishes:
 - Operational readiness and release requirements.
 
 The objective is to provide a repeatable, secure and maintainable deployment foundation without introducing unnecessary infrastructure complexity during Release 1.
+
+## 1.1 Current implementation status
+
+This document describes the target architecture, not a deployed environment. The repository currently contains local Docker Compose infrastructure for PostgreSQL, Redis and RustFS only. It has no production hosting provider, application container images, reverse-proxy configuration or CI/CD workflows, and no deployment has been attempted. Compose uses Windows-specific `D:/ThreatNexusData/...` bind mounts and requires local environment configuration.
+
+The local API, worker and web application can run from the workspace. Production routing, trusted-proxy behavior, externalized secrets, object-storage integration, migration rollout, monitoring and backup/restore still require a provider-specific implementation and verification. See [Release Readiness](../release-readiness.md).
 
 ## 2. Infrastructure Design Principles
 

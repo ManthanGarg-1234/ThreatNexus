@@ -16,6 +16,12 @@ describe('secure URL address policy', () => {
     'fe80::1',
     'ff02::1',
     '::ffff:127.0.0.1',
+    '0:0:0:0:0:ffff:7f00:1',
+    '2001::1',
+    '2001:db8::1',
+    '2002:7f00:1::',
+    '3fff::1',
+    '64:ff9b::a00:1',
   ])('blocks prohibited address %s', (address) => {
     expect(isPublicIpAddress(address)).toBe(false);
   });
@@ -33,6 +39,17 @@ describe('secure URL address policy', () => {
 
   it('rejects embedded credentials', () => {
     expect(() => validateUrl('https://user:pass@example.com')).toThrow();
+  });
+
+  it('handles bracketed IPv6 URL literals using the same address policy', () => {
+    expect(() => validateUrl('https://[::1]')).toThrow('Destination address is prohibited.');
+    expect(() => validateUrl('https://[2606:4700:4700::1111]')).not.toThrow();
+    expect(() => validateUrl('https://[0:0:0:0:0:ffff:7f00:1]')).toThrow(
+      'Destination address is prohibited.',
+    );
+    expect(() => validateUrl('https://[2001:db8::1]')).toThrow(
+      'Destination address is prohibited.',
+    );
   });
 });
 

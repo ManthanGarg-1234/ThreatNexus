@@ -18,8 +18,8 @@ const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}
 /**
  * Creates the scan-request consumer.
  *
- * No detection engine is implemented here. Until a real adapter is supplied,
- * processing remains retryable and the scan is never falsely marked completed.
+ * The default adapter performs safe URL fetching and deterministic static
+ * analysis. Tests and future analysis providers can inject another adapter.
  *
  * @param {{ detectionAdapter?: ScanDetectionAdapter }} [options]
  * @returns {import('./runtime.js').WorkerJobHandler}

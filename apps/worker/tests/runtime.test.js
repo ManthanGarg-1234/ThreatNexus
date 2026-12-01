@@ -26,6 +26,7 @@ function createRuntime({
   const fakeDatabase = {
     $transaction: vi.fn(async (callback) => callback(tx)),
     workerDeadLetter: { upsert: vi.fn(async () => {}) },
+    scan: { updateMany: vi.fn(async () => ({ count: 1 })) },
   };
 
   /** @type {InstanceType<typeof FakeQueue> | undefined} */
@@ -262,6 +263,47 @@ describe('worker runtime', () => {
             eventType: event.eventType,
             attempts: 5,
             lastError: 'consumer failed',
+          }),
+        }),
+      );
+    });
+
+    await runtime.stop();
+  });
+
+  it('marks exhausted scan jobs failed with a non-terminal status guard', async () => {
+    const { runtime, database, worker } = createRuntime();
+    const failure = worker.listeners.get('failed');
+
+    if (!failure) {
+      throw new Error('Expected the worker to register a failed-job listener.');
+    }
+
+    failure(
+      {
+        id: event.eventId,
+        data: {
+          ...event,
+          eventType: 'scan.requested.v1',
+          payload: { scanId: '018e0000-0000-7000-8000-000000000002' },
+        },
+        attemptsMade: 5,
+        opts: { attempts: 5 },
+      },
+      new Error('consumer failed'),
+    );
+
+    await vi.waitFor(() => {
+      expect(database.scan.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: '018e0000-0000-7000-8000-000000000002',
+            status: { in: ['PENDING', 'QUEUED', 'PROCESSING'] },
+          },
+          data: expect.objectContaining({
+            status: 'FAILED',
+            processingAt: null,
+            failureMessage: 'Secure analysis could not be completed safely.',
           }),
         }),
       );
