@@ -24,7 +24,21 @@ const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}
  *   completedAt: Date | null,
  *   failureMessage: string | null,
  *   createdAt: Date,
- *   updatedAt: Date
+ *   updatedAt: Date,
+ *   riskScore?: number | null,
+ *   confidence?: number | null,
+ *   riskClass?: string | null,
+ *   finalUrl?: string | null,
+ *   findings?: Array<{
+ *     id: string,
+ *     ruleId: string,
+ *     title: string,
+ *     description: string,
+ *     severity: string,
+ *     evidenceSummary: string,
+ *     evidence: unknown,
+ *     createdAt: Date
+ *   }>
  * }} scan
  */
 function publicScan(scan) {
@@ -36,6 +50,22 @@ function publicScan(scan) {
     processingAt: scan.processingAt?.toISOString() ?? null,
     completedAt: scan.completedAt?.toISOString() ?? null,
     failureMessage: scan.status === 'FAILED' ? scan.failureMessage : null,
+    riskScore: scan.riskScore ?? null,
+    confidence: scan.confidence ?? null,
+    riskClassification: scan.riskClass ?? null,
+    finalUrl: scan.finalUrl ?? null,
+    findings: Array.isArray(scan.findings)
+      ? scan.findings.map((finding) => ({
+          id: finding.id,
+          ruleId: finding.ruleId,
+          title: finding.title,
+          description: finding.description,
+          severity: finding.severity,
+          evidenceSummary: finding.evidenceSummary,
+          evidence: finding.evidence,
+          createdAt: finding.createdAt.toISOString(),
+        }))
+      : [],
     createdAt: scan.createdAt.toISOString(),
     updatedAt: scan.updatedAt.toISOString(),
   };
@@ -113,6 +143,10 @@ export function createScansRouter({ database } = {}) {
           failureMessage: true,
           createdAt: true,
           updatedAt: true,
+          riskScore: true,
+          confidence: true,
+          riskClass: true,
+          finalUrl: true,
         },
       });
 
@@ -154,6 +188,11 @@ export function createScansRouter({ database } = {}) {
 
       const scan = await database.scan.findUnique({
         where: { id: scanId },
+        include: {
+          findings: {
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          },
+        },
       });
 
       if (!scan || scan.ownerId !== res.locals.userId) {

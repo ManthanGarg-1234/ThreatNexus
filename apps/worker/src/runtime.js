@@ -172,35 +172,63 @@ export function createWorkerRuntime({
       throw new UnrecoverableError(`No consumer is registered for ${event.eventType}.`);
     }
 
-    return withInboxTransaction(
-      database,
-      handler.consumerName,
-      event.eventId,
-      async (tx) => {
-        const controller = new AbortController();
-        /** @type {ReturnType<typeof setTimeout> | undefined} */
-        let timeout;
-        const timedOut = new Promise((_, reject) => {
-          timeout = setTimeout(() => {
-            const error = new Error(
-              `Worker job exceeded its configured ${handler.timeoutMs}ms timeout.`,
-            );
-            controller.abort(error);
-            reject(error);
-          }, handler.timeoutMs);
-        });
+    try {
+      return await withInboxTransaction(
+        database,
+        handler.consumerName,
+        event.eventId,
+        async (tx) => {
+          const controller = new AbortController();
+          /** @type {ReturnType<typeof setTimeout> | undefined} */
+          let timeout;
+          const timedOut = new Promise((_, reject) => {
+            timeout = setTimeout(() => {
+              const error = new Error(
+                `Worker job exceeded its configured ${handler.timeoutMs}ms timeout.`,
+              );
+              controller.abort(error);
+              reject(error);
+            }, handler.timeoutMs);
+          });
 
+          try {
+            return await Promise.race([
+              handler.handle({ tx, event, signal: controller.signal }),
+              timedOut,
+            ]);
+          } finally {
+            clearTimeout(timeout);
+          }
+        },
+        { timeoutMs: handler.timeoutMs },
+      );
+    } catch (error) {
+      if (
+        event.eventType === 'scan.requested.v1' &&
+        event.payload &&
+        typeof event.payload.scanId === 'string'
+      ) {
         try {
-          return await Promise.race([
-            handler.handle({ tx, event, signal: controller.signal }),
-            timedOut,
-          ]);
-        } finally {
-          clearTimeout(timeout);
+          await database.scan.updateMany({
+            where: {
+              id: event.payload.scanId,
+              status: 'PROCESSING',
+            },
+            data: {
+              status: 'QUEUED',
+              processingAt: null,
+              failureMessage: 'Secure analysis could not be completed safely.',
+            },
+          });
+        } catch (persistenceError) {
+          logger.error(
+            'Unable to persist sanitized scan processing failure:',
+            safeErrorMessage(persistenceError),
+          );
         }
-      },
-      { timeoutMs: handler.timeoutMs },
-    );
+      }
+      throw error;
+    }
   }
 
   const worker = new WorkerClass(queueName, processJob, {

@@ -42,13 +42,18 @@ export function requireSession({ database, now = () => new Date() } = {}) {
         where: {
           sessionTokenHash,
           revokedAt: null,
+          createdAt: { gt: new Date(issuedAt.getTime() - 30 * 24 * 60 * 60 * 1000) },
           expiresAt: { gt: issuedAt },
           user: {
             status: 'ACTIVE',
           },
         },
         select: {
+          id: true,
           userId: true,
+          createdAt: true,
+          absoluteExpiresAt: true,
+          lastSeenAt: true,
           user: {
             select: {
               id: true,
@@ -65,7 +70,33 @@ export function requireSession({ database, now = () => new Date() } = {}) {
         );
       }
 
+      const lastSeenAt =
+        session.lastSeenAt instanceof Date
+          ? session.lastSeenAt
+          : session.createdAt instanceof Date
+            ? session.createdAt
+            : issuedAt;
+      const inactivityDeadline = new Date(lastSeenAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const absoluteDeadline =
+        session.absoluteExpiresAt ??
+        new Date(session.createdAt.getTime() + 30 * 24 * 60 * 60 * 1000);
+      if (inactivityDeadline <= issuedAt || absoluteDeadline <= issuedAt) {
+        throw new ApplicationError(
+          ERROR_CODES.UNAUTHENTICATED,
+          'The bearer session is invalid or has expired.',
+        );
+      }
+
+      await database.userSession.update({
+        where: { id: session.id },
+        data: {
+          lastSeenAt: issuedAt,
+          expiresAt: new Date(issuedAt.getTime() + 7 * 24 * 60 * 60 * 1000),
+        },
+      });
+
       res.locals.userId = session.userId;
+      res.locals.sessionId = session.id;
       next();
     } catch (error) {
       next(error);

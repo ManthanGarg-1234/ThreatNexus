@@ -1,4 +1,7 @@
 import { UnrecoverableError } from 'bullmq';
+import { fetchForStaticAnalysis } from './url-fetcher.js';
+import { extractStaticObservations } from './static-observations.js';
+import { calculateRiskAssessment, runDeterministicRules } from './detection.js';
 
 const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -8,7 +11,7 @@ const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}
  *     scanId: string,
  *     normalizedUrl: string,
  *     signal: AbortSignal
- *   }) => Promise<void>
+ *   }) => Promise<{ observations?: Record<string, unknown>, fetchResult?: unknown }>
  * }} ScanDetectionAdapter
  */
 
@@ -22,6 +25,13 @@ const UUID_V7_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}
  * @returns {import('./runtime.js').WorkerJobHandler}
  */
 export function createScanRequestedHandler({ detectionAdapter } = {}) {
+  const adapter = detectionAdapter ?? {
+    analyze: async ({ normalizedUrl }) => {
+      const fetchResult = await fetchForStaticAnalysis(normalizedUrl);
+      const observations = extractStaticObservations(fetchResult);
+      return { fetchResult, observations };
+    },
+  };
   return {
     eventType: 'scan.requested.v1',
     consumerName: 'scan.requested',
@@ -70,21 +80,91 @@ export function createScanRequestedHandler({ detectionAdapter } = {}) {
         return { ignored: true, reason: 'already-claimed' };
       }
 
-      if (!detectionAdapter) {
-        throw new Error('The scan detection adapter is not configured.');
-      }
-
-      if (typeof detectionAdapter.analyze !== 'function') {
+      if (typeof adapter.analyze !== 'function') {
         throw new TypeError('The scan detection adapter must expose analyze().');
       }
+      try {
+        const result = await adapter.analyze({
+          scanId: scan.id,
+          normalizedUrl: scan.normalizedUrl,
+          signal,
+        });
+        const observations = /** @type {Record<string, any>} */ (
+          'observations' in result && result.observations
+            ? result.observations
+            : extractStaticObservations(
+                'fetchResult' in result && result.fetchResult ? result.fetchResult : result,
+              )
+        );
+        const findings = runDeterministicRules({
+          submittedUrl: scan.normalizedUrl,
+          observations,
+        });
+        const assessment = calculateRiskAssessment(findings);
 
-      await detectionAdapter.analyze({
-        scanId: scan.id,
-        normalizedUrl: scan.normalizedUrl,
-        signal,
-      });
+        for (const finding of findings) {
+          await tx.scanFinding.upsert({
+            where: {
+              scanId_ruleId: { scanId: scan.id, ruleId: finding.ruleId },
+            },
+            create: {
+              scanId: scan.id,
+              ruleId: finding.ruleId,
+              title: finding.title,
+              description: finding.description,
+              severity: /** @type {'INFORMATIONAL'|'LOW'|'MEDIUM'|'HIGH'|'CRITICAL'} */ (
+                finding.severity
+              ),
+              evidenceSummary: finding.evidenceSummary,
+              evidence: /** @type {import('@threatnexus/database').PrismaJsonObject} */ (
+                finding.evidence
+              ),
+            },
+            update: {
+              title: finding.title,
+              description: finding.description,
+              severity: /** @type {'INFORMATIONAL'|'LOW'|'MEDIUM'|'HIGH'|'CRITICAL'} */ (
+                finding.severity
+              ),
+              evidenceSummary: finding.evidenceSummary,
+              evidence: /** @type {import('@threatnexus/database').PrismaJsonObject} */ (
+                finding.evidence
+              ),
+            },
+          });
+        }
 
-      return { processed: true };
+        await tx.scan.update({
+          where: { id: scan.id },
+          data: {
+            status: 'COMPLETED',
+            completedAt: new Date(),
+            processingAt: null,
+            failureMessage: null,
+            finalUrl: observations.finalUrl || scan.normalizedUrl,
+            riskScore: assessment.riskScore,
+            confidence: assessment.confidence,
+            riskClass:
+              /** @type {'INSUFFICIENT_DATA'|'SAFE'|'LOW'|'SUSPICIOUS'|'HIGH'|'MALICIOUS'} */ (
+                assessment.riskClass
+              ),
+          },
+        });
+
+        return { processed: true, findingCount: findings.length, assessment };
+      } catch (error) {
+        await tx.scan.update({
+          where: { id: scan.id },
+          data: {
+            status: 'QUEUED',
+            processingAt: null,
+            failureMessage: 'Secure analysis could not be completed safely.',
+          },
+        });
+        throw error instanceof Error
+          ? new Error('Secure URL analysis failed.')
+          : new Error('Secure URL analysis failed.');
+      }
     },
   };
 }

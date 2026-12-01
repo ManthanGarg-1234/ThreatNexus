@@ -31,9 +31,14 @@ function createDatabase({ submitError, getScan, list = [] } = {}) {
     $transaction: vi.fn(async (callback) => callback(transaction)),
     userSession: {
       findFirst: vi.fn().mockResolvedValue({
+        id: '018e0000-0000-7000-8000-000000000004',
         userId: OWNER_ID,
+        createdAt: NOW,
+        absoluteExpiresAt: new Date(NOW.getTime() + 30 * 24 * 60 * 60 * 1000),
+        lastSeenAt: NOW,
         user: { id: OWNER_ID, status: 'ACTIVE' },
       }),
+      update: vi.fn().mockResolvedValue({}),
     },
     scan: {
       findUnique: vi.fn().mockResolvedValue(getScan),

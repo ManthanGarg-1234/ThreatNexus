@@ -89,7 +89,7 @@ export function createApp({
       origin: frontendOrigin,
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+      allowedHeaders: ['Authorization', 'Content-Type', 'X-CSRF-Token'],
       exposedHeaders: ['X-Request-ID'],
       maxAge: 600,
     }),

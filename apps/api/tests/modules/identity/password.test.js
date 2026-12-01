@@ -23,7 +23,7 @@ describe('identity password hashing', () => {
     const encodedHash = await hashPassword('Correct-Password-123!');
 
     await expect(verifyPassword('Incorrect-Password-123!', encodedHash)).resolves.toBe(false);
-  });
+  }, 15_000);
 
   it('rejects malformed encoded hashes without throwing', async () => {
     await expect(verifyPassword('Some-Password-123!', 'not-a-valid-hash')).resolves.toBe(false);

@@ -18,18 +18,43 @@ function event(payload = { scanId: SCAN_ID }) {
 }
 
 describe('scan requested consumer', () => {
-  it('claims a pending scan and leaves it non-terminal without an adapter', async () => {
+  it('persists findings and completes only after successful deterministic analysis', async () => {
     const tx = {
       scan: {
         findUnique: vi.fn().mockResolvedValue({
           id: SCAN_ID,
           status: 'PENDING',
-          normalizedUrl: 'https://example.com/',
+          normalizedUrl: 'https://example.com/login',
         }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        update: vi.fn().mockResolvedValue({ id: SCAN_ID }),
+      },
+      scanFinding: {
+        upsert: vi.fn().mockResolvedValue({ id: 'finding-1' }),
       },
     };
-    const handler = createScanRequestedHandler();
+    const handler = createScanRequestedHandler({
+      detectionAdapter: {
+        analyze: vi.fn().mockResolvedValue({
+          observations: {
+            status: 200,
+            contentType: 'text/html',
+            finalUrl: 'https://example.com/login',
+            redirectChain: [],
+            passwordInputs: 0,
+            formActions: [],
+            externalLinks: [],
+            iframeSources: [],
+            securityHeaders: {
+              contentSecurityPolicy: 'default-src self',
+              strictTransportSecurity: 'max-age=31536000',
+              xContentTypeOptions: 'nosniff',
+              frameOptions: 'DENY',
+            },
+          },
+        }),
+      },
+    });
 
     await expect(
       handler.handle({
@@ -39,7 +64,40 @@ describe('scan requested consumer', () => {
         event: event(),
         signal: new AbortController().signal,
       }),
-    ).rejects.toThrow('scan detection adapter is not configured');
+    ).resolves.toMatchObject({ processed: true });
+    expect(tx.scan.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'COMPLETED', riskScore: expect.any(Number) }),
+      }),
+    );
+  });
+  it('claims a pending scan and leaves it non-terminal without an adapter', async () => {
+    const tx = {
+      scan: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: SCAN_ID,
+          status: 'PENDING',
+          normalizedUrl: 'https://example.com/',
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        update: vi.fn().mockResolvedValue({ id: SCAN_ID }),
+      },
+    };
+    const handler = createScanRequestedHandler({
+      detectionAdapter: {
+        analyze: vi.fn().mockRejectedValue(new Error('adapter unavailable')),
+      },
+    });
+
+    await expect(
+      handler.handle({
+        tx: /** @type {import('@threatnexus/database').PrismaTransactionClient} */ (
+          /** @type {unknown} */ (tx)
+        ),
+        event: event(),
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow('Secure URL analysis failed.');
     expect(tx.scan.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: SCAN_ID }),

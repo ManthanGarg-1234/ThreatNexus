@@ -105,6 +105,27 @@ enum ScanStatus {
   @@map("scan_status")
 }
 
+enum FindingSeverity {
+  INFORMATIONAL
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+
+  @@map("finding_severity")
+}
+
+enum RiskClassification {
+  INSUFFICIENT_DATA
+  SAFE
+  LOW
+  SUSPICIOUS
+  HIGH
+  MALICIOUS
+
+  @@map("risk_classification")
+}
+
 model Scan {
   id             String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
   ownerId        String     @map("owner_id") @db.Uuid
@@ -114,15 +135,38 @@ model Scan {
   processingAt   DateTime?  @map("processing_at") @db.Timestamptz(6)
   completedAt    DateTime?  @map("completed_at") @db.Timestamptz(6)
   failureMessage String?    @map("failure_message") @db.VarChar(2000)
+  riskScore      Int?       @map("risk_score")
+  confidence     Int?
+  riskClass      RiskClassification? @map("risk_class")
+  finalUrl       String?    @map("final_url") @db.VarChar(2048)
   createdAt      DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  findings ScanFinding[]
 
   @@index([ownerId, createdAt], map: "scans_owner_created_idx")
   @@index([status, createdAt], map: "scans_status_created_idx")
   @@index([ownerId, status, createdAt], map: "scans_owner_status_created_idx")
   @@map("scans")
+}
+
+model ScanFinding {
+  id             String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  scanId         String          @map("scan_id") @db.Uuid
+  ruleId         String          @map("rule_id") @db.VarChar(100)
+  title          String          @db.VarChar(200)
+  description    String          @db.VarChar(2000)
+  severity       FindingSeverity
+  evidenceSummary String         @map("evidence_summary") @db.VarChar(2000)
+  evidence       Json            @db.JsonB
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  scan Scan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@unique([scanId, ruleId], map: "scan_findings_scan_rule_key")
+  @@index([scanId, createdAt], map: "scan_findings_scan_created_idx")
+  @@map("scan_findings")
 }
 
 model User {
@@ -179,6 +223,7 @@ model UserSession {
   sessionTokenHash String    @unique(map: "user_sessions_token_hash_key") @map("session_token_hash") @db.VarChar(128)
   createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  absoluteExpiresAt DateTime? @map("absolute_expires_at") @db.Timestamptz(6)
   lastSeenAt       DateTime? @map("last_seen_at") @db.Timestamptz(6)
   revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
   revokeReason     String?   @map("revoke_reason") @db.VarChar(120)
