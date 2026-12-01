@@ -1,7 +1,7 @@
 # ThreatNexus Implementation Documentation
 
-**Project:** ThreatNexus  
-**Release:** Release 1  
+**Project:** ThreatNexus
+**Release:** Release 1
 **Status:** Index
 
 ## Purpose
@@ -88,3 +88,7 @@ The backlog must distinguish between implemented, tested, verified, and deferred
 - [Project Overview](../../README.md)
 - [Architecture Documentation](../architecture/README.md)
 - [Module Specifications](../modules/README.md)
+- [Transactional Outbox and Worker Runtime](../architecture/transactional-outbox.md)
+- [Phase 7 Implementation Contract](phase-7-implementation-contract.md)
+- [Master Planning Blueprint](../planning/master-blueprint.md)
+- [Gap and Open-Decision Register](../planning/gap-register.md)

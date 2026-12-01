@@ -7,6 +7,13 @@
     "dev": "node --watch src/worker.js",
     "start": "node src/worker.js",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@threatnexus/config": "workspace:*",
+    "@threatnexus/database": "workspace:*",
+    "@threatnexus/outbox": "workspace:*",
+    "bullmq": "^6.7.10"
   }
 }

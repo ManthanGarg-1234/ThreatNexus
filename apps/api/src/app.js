@@ -8,6 +8,8 @@ import { notFoundHandler } from './middleware/errors/not-found.js';
 import { errorHandler } from './middleware/errors/error-handler.js';
 import v1Router from './routes/v1/index.js';
 import { createHealthRouter } from './routes/health.js';
+import { createIdentityRouter } from './routes/v1/identity.js';
+import { createScansRouter } from './routes/v1/scans.js';
 
 /**
  * Normalizes and validates the configured frontend origin.
@@ -38,7 +40,8 @@ function normalizeOrigin(value) {
  *   environment?: 'development' | 'test' | 'production',
  *   allowedOrigin?: string,
  *   checkDatabase?: () => Promise<boolean>,
- *   checkRedis?: () => Promise<boolean>
+ *   checkRedis?: () => Promise<boolean>,
+ *   database?: import('@threatnexus/database').PrismaClientInstance
  * }} [options]
  * @returns {import('express').Express}
  */
@@ -47,6 +50,7 @@ export function createApp({
   allowedOrigin = 'http://localhost:5173',
   checkDatabase = async () => false,
   checkRedis = async () => false,
+  database,
 } = {}) {
   const frontendOrigin = normalizeOrigin(allowedOrigin);
   const app = express();
@@ -107,6 +111,8 @@ export function createApp({
   );
 
   app.use('/api/v1', v1Router);
+  app.use('/api/v1/identity', createIdentityRouter({ database }));
+  app.use('/api/v1/scans', createScansRouter({ database }));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

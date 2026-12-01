@@ -1,8 +1,48 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { checkRedisConnection, closeRedisClient, createRedisClient } from '../src/index.js';
+import {
+  checkRedisConnection,
+  closeRedisClient,
+  createRedisClient,
+  parseRedisUrl,
+} from '../src/index.js';
 
 describe('Redis client', () => {
+  it('parses Redis connection URLs with their protocol, credentials, database and TLS', () => {
+    expect(parseRedisUrl('rediss://user:p%40ss@example.test:6381/4')).toMatchObject({
+      host: 'example.test',
+      port: 6381,
+      db: 4,
+      username: 'user',
+      password: 'p@ss',
+      tls: {},
+    });
+
+    expect(parseRedisUrl('redis://[::1]')).toMatchObject({
+      host: '[::1]',
+      port: 6379,
+      db: 0,
+    });
+  });
+
+  it.each([
+    ['unsupported protocol', 'http://localhost'],
+    ['empty hostname', 'redis:///0'],
+    ['query parameters', 'redis://localhost/0?tls=true'],
+    ['empty query marker', 'redis://localhost/0?'],
+    ['fragment', 'redis://localhost/0#fragment'],
+    ['empty fragment marker', 'redis://localhost/0#'],
+    ['malformed credentials encoding', 'redis://user:p%xx@localhost/0'],
+    ['invalid database path', 'redis://localhost/not-a-db'],
+    ['leading-zero database path', 'redis://localhost/01'],
+    ['database outside safe range', 'redis://localhost/9007199254740992'],
+    ['port zero', 'redis://localhost:0'],
+    ['port above range', 'redis://localhost:65536'],
+    ['surrounding whitespace', ' redis://localhost/0 '],
+  ])('rejects %s', (_description, url) => {
+    expect(() => parseRedisUrl(url)).toThrow(TypeError);
+  });
+
   it('creates a lazy Redis client with bounded command retries', () => {
     class FakeRedis {
       /** @type {string} */

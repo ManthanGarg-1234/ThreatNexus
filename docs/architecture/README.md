@@ -81,3 +81,7 @@ Approved architecture decisions must not be changed implicitly.
 A proposed change must identify affected modules, contracts, infrastructure, security requirements, and implementation tasks before approval.
 
 This directory is the authoritative location for architecture decisions.
+
+The [Transactional Outbox and Worker Runtime](transactional-outbox.md) document records the current asynchronous-delivery implementation and its limitations.
+
+Planning consolidation and unresolved decisions are maintained in the [Master Planning Blueprint](../planning/master-blueprint.md), [Gap and Open-Decision Register](../planning/gap-register.md), and [Phase 7 Completion Plan](../planning/phase-7-plan.md).

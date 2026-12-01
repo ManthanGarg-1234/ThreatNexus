@@ -1,20 +1,21 @@
 import { Redis } from 'ioredis';
 
 /**
- * Creates an independently managed Redis client.
+ * Parses and validates a Redis connection URL shared by ioredis and BullMQ.
  *
- * Connections are lazy: creating the client does not initiate network I/O.
- * The caller owns the lifecycle and must close the client during shutdown.
- *
- * @param {{
- *   url: string,
- *   options?: import('ioredis').RedisOptions,
- *   RedisClass?: typeof Redis
- * }} options
+ * @param {string} url
+ * @returns {{
+ *   host: string,
+ *   port: number,
+ *   db: number,
+ *   username?: string,
+ *   password?: string,
+ *   tls?: Record<string, never>
+ * }}
  */
-export function createRedisClient({ url, options = {}, RedisClass = Redis }) {
-  if (typeof url !== 'string' || url.trim() === '') {
-    throw new TypeError('A Redis connection URL is required.');
+export function parseRedisUrl(url) {
+  if (typeof url !== 'string' || url.trim() === '' || url !== url.trim()) {
+    throw new TypeError('A Redis connection URL is required without surrounding whitespace.');
   }
 
   let parsedUrl;
@@ -28,6 +29,74 @@ export function createRedisClient({ url, options = {}, RedisClass = Redis }) {
   if (!['redis:', 'rediss:'].includes(parsedUrl.protocol)) {
     throw new TypeError('Redis URL must use redis:// or rediss://.');
   }
+
+  if (!parsedUrl.hostname) {
+    throw new TypeError('Redis URL must include a hostname.');
+  }
+
+  if (parsedUrl.search || parsedUrl.hash || url.includes('?') || url.includes('#')) {
+    throw new TypeError('Redis URL query parameters and fragments are not supported.');
+  }
+
+  const path = parsedUrl.pathname;
+  const databasePath = path === '' || path === '/' ? '' : path.slice(1);
+
+  if (databasePath !== '' && !/^(0|[1-9]\d*)$/.test(databasePath)) {
+    throw new TypeError('Redis URL database path must be a non-negative integer.');
+  }
+
+  const db = databasePath === '' ? 0 : Number(databasePath);
+
+  if (!Number.isSafeInteger(db)) {
+    throw new TypeError('Redis URL database path must be a non-negative safe integer.');
+  }
+
+  const port = parsedUrl.port === '' ? 6379 : Number(parsedUrl.port);
+
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
+    throw new TypeError('Redis URL port is invalid.');
+  }
+
+  /** @type {{
+   *   host: string,
+   *   port: number,
+   *   db: number,
+   *   username?: string,
+   *   password?: string,
+   *   tls?: Record<string, never>
+   * }} */
+  const connection = {
+    host: parsedUrl.hostname,
+    port,
+    db,
+  };
+
+  try {
+    if (parsedUrl.username) connection.username = decodeURIComponent(parsedUrl.username);
+    if (parsedUrl.password) connection.password = decodeURIComponent(parsedUrl.password);
+  } catch {
+    throw new TypeError('Redis URL credentials contain invalid percent encoding.');
+  }
+
+  if (parsedUrl.protocol === 'rediss:') connection.tls = {};
+
+  return connection;
+}
+
+/**
+ * Creates an independently managed Redis client.
+ *
+ * Connections are lazy: creating the client does not initiate network I/O.
+ * The caller owns the lifecycle and must close the client during shutdown.
+ *
+ * @param {{
+ *   url: string,
+ *   options?: import('ioredis').RedisOptions,
+ *   RedisClass?: typeof Redis
+ * }} options
+ */
+export function createRedisClient({ url, options = {}, RedisClass = Redis }) {
+  parseRedisUrl(url);
 
   return new RedisClass(url, {
     lazyConnect: true,

@@ -15,6 +15,7 @@ import { PrismaClient } from '../generated/runtime/client.js';
  *     connectionTimeoutMillis?: number
  *   }
  * }} options
+ * @returns {import('../generated/prisma/client.js').PrismaClient}
  */
 export function createDatabaseClient({ connectionString, poolOptions = {} }) {
   if (typeof connectionString !== 'string' || connectionString.trim() === '') {
@@ -26,7 +27,9 @@ export function createDatabaseClient({ connectionString, poolOptions = {} }) {
     ...poolOptions,
   });
 
-  return new PrismaClient({ adapter });
+  return /** @type {import('../generated/prisma/client.js').PrismaClient} */ (
+    /** @type {unknown} */ (new PrismaClient({ adapter }))
+  );
 }
 
 /**

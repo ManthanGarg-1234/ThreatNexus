@@ -69,3 +69,5 @@ Module specifications define what the platform must do and the constraints it mu
 Implementation tasks define how approved requirements will be delivered.
 
 See the [Implementation Documentation](../implementation/README.md) for task management and acceptance criteria.
+
+The [Master Planning Blueprint](../planning/master-blueprint.md) records the confirmed requirement gaps and implementation-readiness status. The [Gap and Open-Decision Register](../planning/gap-register.md) identifies the missing specifications and decisions that must not be inferred during implementation.

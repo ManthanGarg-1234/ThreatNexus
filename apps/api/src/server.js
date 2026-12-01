@@ -21,6 +21,7 @@ const redis = createRedisClient({
 });
 
 const app = createApp({
+  database,
   environment: config.environment,
   allowedOrigin: config.app.url,
   checkDatabase: () => checkDatabaseConnection(database),

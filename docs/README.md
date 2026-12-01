@@ -11,6 +11,13 @@ The repository documentation is the source of truth for approved project require
 | [`architecture/`](architecture/README.md)     | System architecture, technical design, infrastructure, and architecture decisions. |
 | [`modules/`](modules/README.md)               | Functional and technical specifications for individual platform modules.           |
 | [`implementation/`](implementation/README.md) | Development backlog, task dependencies, priorities, and acceptance criteria.       |
+| [`planning/`](planning/master-blueprint.md)   | Consolidated planning baseline, gap register, and Phase 7 completion plan.         |
+
+## Canonical Planning Documents
+
+- [Master Planning Blueprint](planning/master-blueprint.md)
+- [Gap and Open-Decision Register](planning/gap-register.md)
+- [Phase 7 Completion Plan](planning/phase-7-plan.md)
 
 ## Documentation Principles
 

@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.js",
-    "./pagination": "./src/pagination.js"
+    "./pagination": "./src/pagination.js",
+    "./scan": "./src/scan.js"
   },
   "scripts": {
     "lint": "eslint .",

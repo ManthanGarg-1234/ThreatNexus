@@ -1,1 +1,6 @@
-export { checkRedisConnection, closeRedisClient, createRedisClient } from './client.js';
+export {
+  checkRedisConnection,
+  closeRedisClient,
+  createRedisClient,
+  parseRedisUrl,
+} from './client.js';
